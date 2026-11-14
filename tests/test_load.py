@@ -1,0 +1,177 @@
+"""Testes das transformações do loader, sem depender do banco."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import load
+
+RAIZ = Path(__file__).resolve().parents[1]
+
+
+def test_campos_socio_muda_o_codigo_da_renda_em_2024():
+    antigo = load.campos_socio(2023)
+    novo = load.campos_socio(2024)
+
+    assert antigo["renda"] == "Q006"
+    assert antigo["computador"] == "Q024"
+    assert antigo["internet"] == "Q025"
+
+    assert novo["renda"] == "Q007"
+    assert novo["computador"] == "Q021"
+    assert novo["internet"] == "Q020"
+
+
+def test_nomes_staging_remove_acentos_e_deduplica():
+    nomes, mapa = load.nomes_staging(["NU_INSCRICAO", "NU_INSCRICAO", "TP_SEXO", "ÇÃ"])
+
+    assert nomes == ["nu_inscricao", "nu_inscricao_2", "tp_sexo", "coluna"]
+    assert mapa["TP_SEXO"] == "tp_sexo"
+
+
+def test_case_label_normaliza_codigo():
+    sql = load.case_label("s.\"tp_sexo\"", load.SEXO)
+
+    assert "upper(trim(s.\"tp_sexo\"))" in sql
+    assert "WHEN 'M' THEN 'Masculino'" in sql
+    assert "WHEN 'F' THEN 'Feminino'" in sql
+
+
+def test_safe_int_so_aceita_digitos():
+    sql = load.safe_int('s."nu"')
+
+    assert "~ '^[0-9]+$'" in sql
+    assert "::int" in sql
+
+
+def test_safe_smallint_limita_intervalo():
+    sql = load.safe_smallint('s."presenca"', 0, 2)
+
+    assert "BETWEEN 0 AND 2" in sql
+    assert "::smallint" in sql
+
+
+def test_safe_numeric_troca_virgula_por_ponto():
+    sql = load.safe_numeric('s."nota"')
+
+    assert "replace(trim(s.\"nota\"), ',', '.')" in sql
+    assert "::numeric" in sql
+
+
+def test_rede_escola_usa_tp_escola_ate_2023_e_q023_depois():
+    staging = load.Staging(
+        ano=2023,
+        kind="single",
+        tabela="stg.raw_2023_single",
+        colmap={"TP_ESCOLA": "tp_escola", "Q023": "q023"},
+        linhas=0,
+    )
+
+    antigo = load.sql_dim_candidato(staging, 2023)
+    novo = load.sql_dim_candidato(staging, 2024)
+
+    assert 's."tp_escola"' in antigo
+    assert 's."q023"' in novo
+    assert "rede_escola" in antigo
+
+
+def test_fato_resultado_sem_chave_de_ligacao_em_2024():
+    staging = load.Staging(
+        ano=2024,
+        kind="resultados",
+        tabela="stg.raw_2024_resultados",
+        colmap={
+            "NU_SEQUENCIAL": "nu_sequencial",
+            "CO_ESCOLA": "co_escola",
+            "CO_MUNICIPIO_PROVA": "co_municipio_prova",
+            "SG_UF_PROVA": "sg_uf_prova",
+        },
+        linhas=0,
+    )
+
+    sql = load.sql_fato_resultado(staging, 2024, ligado=False)
+
+    assert "NULL::bigint" in sql
+    assert "dim_candidato" not in sql
+    assert 's."nu_sequencial"' in sql
+
+
+def test_chave_do_candidato_inclui_o_tipo_de_escola():
+    """Sem isso, perfis iguais com redes diferentes caem na mesma linha."""
+    staging = load.Staging(
+        ano=2023,
+        kind="single",
+        tabela="stg.raw_2023_single",
+        colmap={"TP_ESCOLA": "tp_escola", "Q023": "q023"},
+        linhas=0,
+    )
+
+    antiga = load.chave_candidato(staging, 2023)
+    nova = load.chave_candidato(staging, 2024)
+
+    assert 's."tp_escola"' in antiga
+    assert 's."q023"' in nova
+    assert len(load.campos_candidato(2023)) == len(load.CAMPOS_CANDIDATO) + 1
+
+
+def test_sql_dim_socio_troca_a_coluna_de_renda_em_2024():
+    staging = load.Staging(
+        ano=2023,
+        kind="single",
+        tabela="stg.raw_2023_single",
+        colmap={"Q006": "q006", "Q007": "q007"},
+        linhas=0,
+    )
+
+    antigo = load.sql_dim_socio(staging, 2023)
+    novo = load.sql_dim_socio(staging, 2024)
+
+    assert 's."q006"' in antigo
+    assert 's."q006"' not in novo
+    assert 's."q007"' in novo
+    assert "renda_faixa_ordinal" in antigo
+
+
+def test_indices_removidos_na_carga_existem_no_sql():
+    """A lista do loader precisa acompanhar sql/03_indexes.sql."""
+    sql = (RAIZ / "sql" / "03_indexes.sql").read_text(encoding="utf-8")
+    no_arquivo = set(re.findall(r"CREATE INDEX IF NOT EXISTS (\w+)", sql))
+
+    assert set(load.INDICES_SECUNDARIOS) <= no_arquivo
+    assert all(nome.startswith("fato_") for nome in load.INDICES_SECUNDARIOS)
+
+
+def test_views_nao_expoem_identificadores():
+    sql = (RAIZ / "sql" / "02_views.sql").read_text(encoding="utf-8")
+
+    assert "nu_registro" not in sql
+    assert "nu_inscricao" not in sql
+
+
+def test_resumir_erro_nao_copia_valores_da_linha():
+    exc = ValueError('COPY falhou na linha: "valor-sensivel"')
+    resumo = load.resumir_erro(exc)
+
+    assert "valor-sensivel" not in resumo
+    assert "ValueError" in resumo
+
+
+def test_detectar_encoding_distingue_utf8_e_latin1(tmp_path):
+    utf8 = tmp_path / "utf8.csv"
+    utf8.write_text("NO_MUNICIPIO\nBrasília\n", encoding="utf-8")
+    latin1 = tmp_path / "latin1.csv"
+    latin1.write_text("NO_MUNICIPIO\nBrasília\n", encoding="latin-1")
+
+    fonte_utf8 = load.Fonte(ano=2019, kind="single", nome="utf8.csv", path=utf8)
+    fonte_latin1 = load.Fonte(ano=2019, kind="single", nome="latin1.csv", path=latin1)
+
+    assert load.detectar_encoding(fonte_utf8) == "UTF8"
+    assert load.detectar_encoding(fonte_latin1) == "LATIN1"
+
+
+def test_anos_tem_layout_definido():
+    assert load.ANOS[2019]["layout"] == "single"
+    assert load.ANOS[2023]["layout"] == "single"
+    assert load.ANOS[2024]["layout"] == "split"
+    assert load.ANOS[2025]["layout"] == "split"

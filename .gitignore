@@ -1,0 +1,26 @@
+# Ambiente local
+.venv/
+.tools/
+.pgdata/
+.env
+
+# Dados brutos e extraidos (nao versionar)
+data/raw/
+data/extracted/
+*.zip
+*.log
+
+# Amostra pequena, versionada para documentar o layout
+!data/sample/
+!data/sample/*.csv
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Editores
+.vscode/
+.idea/
+.DS_Store

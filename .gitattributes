@@ -1,0 +1,6 @@
+# Mantem LF nos arquivos texto, inclusive no Windows, para o CI e o
+# PostgreSQL nao verem diferencas de fim de linha.
+* text=auto eol=lf
+*.csv text eol=lf
+*.zip binary
+*.png binary

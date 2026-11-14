@@ -1,0 +1,117 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Testes unitários
+        run: pytest
+
+  schema:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: enem
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: enem
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Aplicar schema e objetos
+        run: |
+          psql -v ON_ERROR_STOP=1 -f sql/00_schema.sql
+          psql -v ON_ERROR_STOP=1 -f sql/01_reference.sql
+          psql -v ON_ERROR_STOP=1 -f sql/02_views.sql
+          psql -v ON_ERROR_STOP=1 -f sql/03_indexes.sql
+
+      - name: Conferir dimensões de referência
+        run: |
+          psql -tAc "SELECT count(*) FROM enem.dim_tempo" | grep -qx 11
+          psql -tAc "SELECT count(*) FROM enem.ref_uf" | grep -qx 27
+
+  smoke:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: enem
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: enem
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      # A amostra versionada tem 200 linhas e permite exercitar o pipeline
+      # inteiro (staging, dimensões, fatos e joins) em poucos segundos.
+      - name: Carregar a amostra de 2019
+        run: |
+          mkdir -p data/raw/2019
+          cp data/sample/2019_single.csv data/raw/2019/MICRODADOS_ENEM_2019.csv
+          python scripts/setup.py --drop
+          python scripts/load.py --ano 2019
+
+      - name: Conferir a carga
+        run: |
+          test "$(psql -tAc 'SELECT count(*) FROM enem.fato_participante')" -eq 200
+          test "$(psql -tAc 'SELECT count(*) FROM enem.fato_resultado')" -eq 200
+          test "$(psql -tAc 'SELECT count(sk_candidato) FROM enem.fato_resultado')" -eq 200
+          test "$(psql -tAc 'SELECT count(*) FROM enem.dim_localidade')" -gt 0
+          psql -tAc "SELECT DISTINCT status FROM enem.carga_log" | grep -qx ok

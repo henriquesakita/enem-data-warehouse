@@ -1,0 +1,24 @@
+services:
+  db:
+    image: postgres:16
+    container_name: enem-dw
+    # Credenciais locais de desenvolvimento; nao use em producao.
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: enem
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Consultas paralelas usam memoria compartilhada; o padrao do Docker (64 MB)
+    # e pouco para agregacoes sobre 18 milhoes de linhas.
+    shm_size: 1gb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d enem"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
