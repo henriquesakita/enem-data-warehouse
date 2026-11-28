@@ -1,10 +1,10 @@
 [
   {
     "consulta": "01_participacao_por_uf.sql",
-    "planejamento_ms": 4.9,
-    "execucao_mediana_ms": 25404.53,
-    "execucao_minima_ms": 25404.53,
-    "execucao_maxima_ms": 25404.53,
+    "planejamento_ms": 1.95,
+    "execucao_mediana_ms": 16915.34,
+    "execucao_minima_ms": 16915.34,
+    "execucao_maxima_ms": 16915.34,
     "relacoes": [
       "dim_localidade",
       "fato_resultado_2015",
@@ -19,46 +19,46 @@
       "fato_resultado_2024",
       "fato_resultado_2025"
     ],
-    "buffers": 2833705,
+    "buffers": 2833661,
     "nos": 23,
     "linhas_retornadas": 108
   },
   {
     "consulta": "02_media_por_uf.sql",
-    "planejamento_ms": 1.27,
-    "execucao_mediana_ms": 6055.15,
-    "execucao_minima_ms": 6055.15,
-    "execucao_maxima_ms": 6055.15,
+    "planejamento_ms": 0.98,
+    "execucao_mediana_ms": 4515.87,
+    "execucao_minima_ms": 4515.87,
+    "execucao_maxima_ms": 4515.87,
     "relacoes": [
       "dim_localidade",
       "fato_resultado_2023"
     ],
-    "buffers": 501264,
+    "buffers": 505099,
     "nos": 15,
     "linhas_retornadas": 27
   },
   {
     "consulta": "03_renda_e_desempenho.sql",
-    "planejamento_ms": 3.13,
-    "execucao_mediana_ms": 81526.25,
-    "execucao_minima_ms": 81526.25,
-    "execucao_maxima_ms": 81526.25,
+    "planejamento_ms": 3.28,
+    "execucao_mediana_ms": 40287.39,
+    "execucao_minima_ms": 40287.39,
+    "execucao_maxima_ms": 40287.39,
     "relacoes": [
       "dim_candidato",
       "dim_socioeconomico",
       "fato_resultado_2019",
       "fato_resultado_2023"
     ],
-    "buffers": 1105322,
+    "buffers": 1105274,
     "nos": 13,
     "linhas_retornadas": 34
   },
   {
     "consulta": "04_rede_publica_privada.sql",
-    "planejamento_ms": 5.16,
-    "execucao_mediana_ms": 109035.49,
-    "execucao_minima_ms": 109035.49,
-    "execucao_maxima_ms": 109035.49,
+    "planejamento_ms": 5.76,
+    "execucao_mediana_ms": 56087.19,
+    "execucao_minima_ms": 56087.19,
+    "execucao_maxima_ms": 56087.19,
     "relacoes": [
       "dim_candidato",
       "dim_escola",
@@ -74,31 +74,31 @@
       "fato_resultado_2024",
       "fato_resultado_2025"
     ],
-    "buffers": 3405863,
+    "buffers": 3408801,
     "nos": 29,
     "linhas_retornadas": 12
   },
   {
     "consulta": "05_cor_raca_e_desempenho.sql",
-    "planejamento_ms": 2.53,
-    "execucao_mediana_ms": 80264.21,
-    "execucao_minima_ms": 80264.21,
-    "execucao_maxima_ms": 80264.21,
+    "planejamento_ms": 2.0,
+    "execucao_mediana_ms": 34489.32,
+    "execucao_minima_ms": 34489.32,
+    "execucao_maxima_ms": 34489.32,
     "relacoes": [
       "dim_candidato",
       "fato_resultado_2019",
       "fato_resultado_2023"
     ],
-    "buffers": 1138949,
+    "buffers": 1153039,
     "nos": 18,
     "linhas_retornadas": 12
   },
   {
     "consulta": "06_status_da_redacao.sql",
-    "planejamento_ms": 3.85,
-    "execucao_mediana_ms": 16616.05,
-    "execucao_minima_ms": 16616.05,
-    "execucao_maxima_ms": 16616.05,
+    "planejamento_ms": 2.74,
+    "execucao_mediana_ms": 9291.13,
+    "execucao_minima_ms": 9291.13,
+    "execucao_maxima_ms": 9291.13,
     "relacoes": [
       "fato_resultado_2015",
       "fato_resultado_2016",
@@ -112,16 +112,16 @@
       "fato_resultado_2024",
       "fato_resultado_2025"
     ],
-    "buffers": 1802640,
+    "buffers": 1802612,
     "nos": 17,
     "linhas_retornadas": 32
   },
   {
     "consulta": "07_presenca_por_area.sql",
-    "planejamento_ms": 1.73,
-    "execucao_mediana_ms": 16394.08,
-    "execucao_minima_ms": 16394.08,
-    "execucao_maxima_ms": 16394.08,
+    "planejamento_ms": 1.24,
+    "execucao_mediana_ms": 11477.02,
+    "execucao_minima_ms": 11477.02,
+    "execucao_maxima_ms": 11477.02,
     "relacoes": [
       "fato_resultado_2015",
       "fato_resultado_2016",
@@ -135,16 +135,16 @@
       "fato_resultado_2024",
       "fato_resultado_2025"
     ],
-    "buffers": 2060166,
+    "buffers": 2060134,
     "nos": 19,
     "linhas_retornadas": 16
   },
   {
     "consulta": "08_municipios_destaque.sql",
-    "planejamento_ms": 1.14,
-    "execucao_mediana_ms": 6444.21,
-    "execucao_minima_ms": 6444.21,
-    "execucao_maxima_ms": 6444.21,
+    "planejamento_ms": 0.85,
+    "execucao_mediana_ms": 3725.07,
+    "execucao_minima_ms": 3725.07,
+    "execucao_maxima_ms": 3725.07,
     "relacoes": [
       "dim_localidade",
       "fato_resultado_2023"
@@ -155,25 +155,25 @@
   },
   {
     "consulta": "09_treineiros.sql",
-    "planejamento_ms": 1.83,
-    "execucao_mediana_ms": 12592.95,
-    "execucao_minima_ms": 12592.95,
-    "execucao_maxima_ms": 12592.95,
+    "planejamento_ms": 1.59,
+    "execucao_mediana_ms": 8782.84,
+    "execucao_minima_ms": 8782.84,
+    "execucao_maxima_ms": 8782.84,
     "relacoes": [
       "dim_candidato",
       "fato_resultado_2019",
       "fato_resultado_2023"
     ],
-    "buffers": 1103300,
+    "buffers": 1105108,
     "nos": 11,
     "linhas_retornadas": 4
   },
   {
     "consulta": "10_serie_historica.sql",
-    "planejamento_ms": 6.59,
-    "execucao_mediana_ms": 99980.21,
-    "execucao_minima_ms": 99980.21,
-    "execucao_maxima_ms": 99980.21,
+    "planejamento_ms": 3.55,
+    "execucao_mediana_ms": 62918.63,
+    "execucao_minima_ms": 62918.63,
+    "execucao_maxima_ms": 62918.63,
     "relacoes": [
       "fato_resultado_2015",
       "fato_resultado_2016",
@@ -187,38 +187,38 @@
       "fato_resultado_2024",
       "fato_resultado_2025"
     ],
-    "buffers": 1287776,
+    "buffers": 1287756,
     "nos": 15,
     "linhas_retornadas": 4
   },
   {
     "consulta": "11_escolas_destaque.sql",
-    "planejamento_ms": 11.16,
-    "execucao_mediana_ms": 13390.48,
-    "execucao_minima_ms": 13390.48,
-    "execucao_maxima_ms": 13390.48,
+    "planejamento_ms": 4.46,
+    "execucao_mediana_ms": 9767.89,
+    "execucao_minima_ms": 9767.89,
+    "execucao_maxima_ms": 9767.89,
     "relacoes": [
       "dim_escola",
       "fato_resultado_2024",
       "fato_resultado_2025"
     ],
-    "buffers": 1529630,
+    "buffers": 1544437,
     "nos": 17,
     "linhas_retornadas": 40
   },
   {
     "consulta": "12_renda_rede_e_desempenho.sql",
-    "planejamento_ms": 2.32,
-    "execucao_mediana_ms": 17117.37,
-    "execucao_minima_ms": 17117.37,
-    "execucao_maxima_ms": 17117.37,
+    "planejamento_ms": 1.67,
+    "execucao_mediana_ms": 9947.33,
+    "execucao_minima_ms": 9947.33,
+    "execucao_maxima_ms": 9947.33,
     "relacoes": [
       "dim_candidato",
       "dim_socioeconomico",
       "fato_resultado_2019",
       "fato_resultado_2023"
     ],
-    "buffers": 1119748,
+    "buffers": 2606693,
     "nos": 14,
     "linhas_retornadas": 34
   }
