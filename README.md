@@ -325,38 +325,44 @@ Linguagens) e 72,8% ao segundo (Ciências da Natureza e Matemática). Em 2025,
 ## Benchmarks
 
 `scripts/benchmark.py` roda cada consulta com `EXPLAIN (ANALYZE, BUFFERS)`, usa
-a primeira execu??o como aquecimento e reporta o tempo medido. A tabela completa
-fica em `benchmarks/RESULTS.md` e os dados brutos em `benchmarks/results.json`.
+a primeira execução como aquecimento e reporta a mediana de três execuções. A
+tabela completa fica em `benchmarks/RESULTS.md` e os dados brutos em
+`benchmarks/results.json`.
 
-| consulta | linhas | planejamento (ms) | execu??o (ms) | buffers |
+| consulta | linhas | planejamento (ms) | execução mediana (ms) | buffers |
 | --- | ---: | ---: | ---: | ---: |
-| `01_participacao_por_uf.sql` | 108 | 1,95 | 16.915,34 | 2.833.661 |
-| `02_media_por_uf.sql` | 27 | 0,98 | 4.515,87 | 505.099 |
-| `03_renda_e_desempenho.sql` | 34 | 3,28 | 40.287,39 | 1.105.274 |
-| `04_rede_publica_privada.sql` | 12 | 5,76 | 56.087,19 | 3.408.801 |
-| `05_cor_raca_e_desempenho.sql` | 12 | 2,00 | 34.489,32 | 1.153.039 |
-| `06_status_da_redacao.sql` | 32 | 2,74 | 9.291,13 | 1.802.612 |
-| `07_presenca_por_area.sql` | 16 | 1,24 | 11.477,02 | 2.060.134 |
-| `08_municipios_destaque.sql` | 20 | 0,85 | 3.725,07 | 704.889 |
-| `09_treineiros.sql` | 4 | 1,59 | 8.782,84 | 1.105.108 |
-| `10_serie_historica.sql` | 4 | 3,55 | 62.918,63 | 1.287.756 |
-| `11_escolas_destaque.sql` | 40 | 4,46 | 9.767,89 | 1.544.437 |
-| `12_renda_rede_e_desempenho.sql` | 34 | 1,67 | 9.947,33 | 2.606.693 |
+| `01_participacao_por_uf.sql` | 108 | 2,00 | 17.711,76 | 2.833.661 |
+| `02_media_por_uf.sql` | 27 | 1,25 | 4.531,78 | 508.899 |
+| `03_renda_e_desempenho.sql` | 34 | 1,97 | 27.158,79 | 1.105.266 |
+| `04_rede_publica_privada.sql` | 12 | 3,79 | 48.105,21 | 3.408.801 |
+| `05_cor_raca_e_desempenho.sql` | 12 | 1,86 | 28.005,30 | 1.156.671 |
+| `06_status_da_redacao.sql` | 32 | 2,14 | 8.006,03 | 1.802.612 |
+| `07_presenca_por_area.sql` | 16 | 1,35 | 10.688,02 | 2.060.134 |
+| `08_municipios_destaque.sql` | 20 | 0,84 | 3.856,25 | 704.889 |
+| `09_treineiros.sql` | 4 | 1,21 | 9.154,80 | 1.105.108 |
+| `10_serie_historica.sql` | 4 | 2,73 | 56.931,26 | 1.287.756 |
+| `11_escolas_destaque.sql` | 40 | 1,52 | 8.729,23 | 1.544.437 |
+| `12_renda_rede_e_desempenho.sql` | 34 | 1,84 | 9.464,24 | 2.606.525 |
 
 Os tempos foram medidos em um PostgreSQL 16.2 local, com um AMD A10-9700E de
-quatro n?cleos e 7,8 GB de RAM, sobre as 18,2 milh?es de inscri??es, com
-`--repetir 1` (uma execu??o de aquecimento descartada, uma medi??o), ap?s
-recarga completa no schema atual. Servem para comparar as consultas entre si e
-para acompanhar o efeito de ?ndices e reescritas, n?o como refer?ncia absoluta
+quatro núcleos e 7,8 GB de RAM, sobre as 18,2 milhões de inscrições, com
+`--repetir 3` (uma execução de aquecimento descartada, mediana de três medições),
+após recarga completa no schema atual. Servem para comparar as consultas entre si e
+para acompanhar o efeito de índices e reescritas, não como referência absoluta
 de hardware.
 
-A consulta 04 ? a mais cara porque resolve a rede por dois caminhos (dimens?o de
-candidato at? 2023 e dimens?o de escola em 2024-2025) e l? todos os anos. As
-consultas 02 e 08 s?o as mais baratas, porque filtram um ?nico ano antes de
-agregar: o plano da 02 toca s? a parti??o `fato_resultado_2023`, enquanto a 04,
-sem filtro de ano, percorre parti??es de todos os anos carregados. A 07 foi
-reescrita para agregar antes de aplicar o `LATERAL`; a vers?o anterior
+A consulta 04 é a mais cara porque resolve a rede por dois caminhos (dimensão de
+candidato até 2023 e dimensão de escola em 2024-2025) e lê todos os anos. As
+consultas 02 e 08 são as mais baratas, porque filtram um único ano antes de
+agregar: o plano da 02 toca só a partição `fato_resultado_2023`, enquanto a 04,
+sem filtro de ano, percorre partições de todos os anos carregados. A 07 foi
+reescrita para agregar antes de aplicar o `LATERAL`; a versão anterior
 quadruplicava as linhas e levava cerca de 44 s.
+
+As consultas 03, 05 e 10 usam `percentile_cont` para mediana/percentis, o que
+exige ordenação dos valores por grupo; isso aumenta o custo em relação às
+versões que calculavam apenas médias. O benchmark define `work_mem = '256MB'`
+na sessão para reduzir risco de ordenação em disco.
 
 ## Qualidade de dados
 

@@ -19,6 +19,27 @@ jobs:
       - name: Instalar dependências
         run: pip install -r requirements.txt
 
+      - name: Checagem de mojibake
+        run: |
+          python -c "
+          from pathlib import Path
+          import re, sys
+          bad = []
+          for p in Path('.').rglob('*'):
+              if any(x in p.parts for x in ['.git','.venv','.tools','.pgdata','data/raw']):
+                  continue
+              if p.suffix.lower() not in {'.md','.yml','.yaml','.py'}:
+                  continue
+              text = p.read_text(encoding='utf-8', errors='replace')
+              for i, line in enumerate(text.splitlines(), 1):
+                  if re.search(r'[A-Za-zÀ-ÿ]\?\?[A-Za-zÀ-ÿ]|[A-Za-zÀ-ÿ]\?[A-Za-zÀ-ÿ]', line) or '�' in line:
+                      bad.append(f'{p}:{i}: {line[:120]}')
+          if bad:
+              print('\n'.join(bad))
+              sys.exit(1)
+          print('ok')
+          "
+
       - name: Lint
         run: |
           ruff check .
@@ -123,6 +144,7 @@ jobs:
           test "$(psql -tAc 'SELECT count(sk_candidato) FROM enem.fato_resultado WHERE ano IN (2024,2025)')" -eq 0
           test "$(psql -tAc 'SELECT count(sk_candidato) FROM enem.fato_resultado WHERE ano IN (2019,2023)')" -eq 400
           psql -tAc "SELECT DISTINCT status FROM enem.carga_log" | grep -qx ok
+          test "$(psql -tAc \"SELECT count(*) FROM enem.carga_log WHERE detalhe LIKE '%nao_mapeado%'\" )" -eq 0
 
       - name: Testes de integração (amostra)
         env:

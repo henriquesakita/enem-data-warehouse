@@ -45,6 +45,7 @@ def medir(conn, sql: str, repeticoes: int) -> dict:
     plano: dict | None = None
 
     with conn.cursor() as cur:
+        cur.execute("SET work_mem = '256MB'")
         for i in range(repeticoes + 1):
             cur.execute("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + consulta)
             plano = cur.fetchone()[0][0]

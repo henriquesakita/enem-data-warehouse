@@ -214,3 +214,50 @@ def test_anos_tem_layout_definido():
     assert load.ANOS[2023]["layout"] == "single"
     assert load.ANOS[2024]["layout"] == "split"
     assert load.ANOS[2025]["layout"] == "split"
+
+def test_contar_nao_mapeados_usa_uma_passada_e_cobre_campos_criticos():
+    class FakeCursor:
+        def __init__(self):
+            self.sql = ""
+            self.params = None
+
+        def execute(self, sql, params):
+            self.sql = sql
+            self.params = params
+
+        def fetchone(self):
+            # TP_SEXO ok, TP_DEPENDENCIA_ADM_ESC tem 1, Q001 tem 2
+            return (0, 1, 2)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    class FakeConn:
+        def __init__(self):
+            self.cur = FakeCursor()
+
+        def cursor(self):
+            return self.cur
+
+    st = load.Staging(
+        ano=2024,
+        kind="participantes",
+        tabela="stg.raw_2024_participantes",
+        colmap={
+            "TP_SEXO": "tp_sexo",
+            "Q001": "q001",
+            "TP_DEPENDENCIA_ADM_ESC": "tp_dependencia_adm_esc",
+        },
+        linhas=10,
+    )
+
+    conn = FakeConn()
+    achados = load.contar_nao_mapeados(conn, st, 2024)
+
+    assert achados == {"Q001": 2, "TP_DEPENDENCIA_ADM_ESC": 1}
+    assert conn.cur.sql.count("count(*) FILTER") == 3
+    assert "FROM stg.raw_2024_participantes s" in conn.cur.sql
+    assert conn.cur.sql.count("SELECT") == 1

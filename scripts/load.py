@@ -686,6 +686,7 @@ def contar_nao_mapeados(conn, st: Staging, ano: int) -> dict[str, int]:
 
     Esses valores viram NULL na dimensao/fato; registrar a contagem evita
     regressao silenciosa quando um dicionario novo traz codigos inesperados.
+    Faz uma unica passada na staging com count(*) FILTER (...).
     """
     checks: list[tuple[str, set[str]]] = [
         ("TP_SEXO", set(SEXO)),
@@ -701,29 +702,41 @@ def contar_nao_mapeados(conn, st: Staging, ano: int) -> dict[str, int]:
         ("TP_PRESENCA_MT", {"0", "1", "2"}),
         ("TP_STATUS_REDACAO", {str(i) for i in range(10)}),
         ("TP_LINGUA", set(LINGUA)),
+        ("TP_DEPENDENCIA_ADM_ESC", set(DEPENDENCIA)),
+        ("TP_LOCALIZACAO_ESC", set(LOCALIZACAO)),
+        ("TP_SIT_FUNC_ESC", set(SITUACAO_FUNCIONAMENTO)),
+        ("Q001", set(ESCOLARIDADE)),
+        ("Q002", set(ESCOLARIDADE)),
     ]
     if ano <= 2023:
         checks.append(("TP_ESCOLA", set(TIPO_ESCOLA)))
     else:
         checks.append(("Q023", set(TRAJETORIA_ENSINO_MEDIO)))
 
-    achados: dict[str, int] = {}
+    ativos = [(col, validos) for col, validos in checks if col in st.colmap]
+    if not ativos:
+        return {}
+
+    exprs = []
+    params: list[str] = []
+    for col, validos in ativos:
+        raw = C(st, col)
+        placeholders = ", ".join(["%s"] * len(validos))
+        params.extend(v.upper() for v in validos)
+        exprs.append(
+            f"count(*) FILTER (WHERE trim(coalesce({raw}, '')) <> '' "
+            f"AND upper(trim({raw})) NOT IN ({placeholders}))"
+        )
+
+    sql = f"SELECT {', '.join(exprs)} FROM {st.tabela} s"
     with conn.cursor() as cur:
-        for col, validos in checks:
-            if col not in st.colmap:
-                continue
-            raw = C(st, col)
-            placeholders = ", ".join(["%s"] * len(validos))
-            params = [v.upper() for v in validos]
-            cur.execute(
-                f"SELECT count(*) FROM {st.tabela} s "
-                f"WHERE trim(coalesce({raw}, '')) <> '' "
-                f"AND upper(trim({raw})) NOT IN ({placeholders})",
-                params,
-            )
-            n = cur.fetchone()[0]
-            if n:
-                achados[col] = n
+        cur.execute(sql, params)
+        row = cur.fetchone()
+
+    achados: dict[str, int] = {}
+    for (col, _), n in zip(ativos, row, strict=True):
+        if n:
+            achados[col] = n
     return achados
 
 
