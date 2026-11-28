@@ -215,6 +215,7 @@ def test_anos_tem_layout_definido():
     assert load.ANOS[2024]["layout"] == "split"
     assert load.ANOS[2025]["layout"] == "split"
 
+
 def test_contar_nao_mapeados_usa_uma_passada_e_cobre_campos_criticos():
     class FakeCursor:
         def __init__(self):
