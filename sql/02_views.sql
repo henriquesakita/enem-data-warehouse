@@ -111,6 +111,11 @@ SELECT
         WHEN e.dependencia = 'Privada' THEN 'Privada'
         WHEN e.dependencia IN ('Federal', 'Estadual', 'Municipal') THEN 'Pública'
     END                      AS rede,
+    CASE
+        WHEN c.rede_escola IN ('Pública', 'Privada') THEN 'autodeclarada, TP_ESCOLA'
+        WHEN e.dependencia IN ('Privada', 'Federal', 'Estadual', 'Municipal')
+            THEN 'dependencia da escola identificavel'
+    END                      AS definicao_rede,
     r.presenca_cn,
     r.presenca_ch,
     r.presenca_lc,
@@ -127,8 +132,8 @@ LEFT JOIN dim_escola e     ON e.sk_escola = r.sk_escola
 LEFT JOIN dim_localidade l ON l.sk_localidade = r.sk_localidade;
 
 COMMENT ON VIEW vw_resultado_rede IS
-    'Notas por rede publica/privada, sem identificadores. Ate 2023 usa '
-    'TP_ESCOLA (autodeclarada); em 2024-2025 usa dependencia administrativa '
-    'da escola identificavel. As duas definicoes nao sao comparaveis.';
+    'Notas por rede publica/privada, sem identificadores. Inclui definicao_rede: '
+    'ate 2023 usa TP_ESCOLA (autodeclarada); em 2024-2025 usa dependencia '
+    'administrativa da escola identificavel. As duas definicoes nao sao comparaveis.';
 
 COMMIT;

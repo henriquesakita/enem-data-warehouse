@@ -32,8 +32,11 @@ def main() -> int:
     args = parser.parse_args()
 
     sql = (ROOT / "sql" / "04_quality_checks.sql").read_text(encoding="utf-8")
-    sql = sql.replace("1000000", str(args.limiar_cobertura))
-    sql = sql.replace("> 1.000.000", f"> {args.limiar_cobertura:,}".replace(",", "."))
+    sql = sql.replace(
+        "SELECT 1000000::bigint AS limiar_cobertura",
+        f"SELECT {int(args.limiar_cobertura)}::bigint AS limiar_cobertura",
+        1,
+    )
 
     with connect() as conn, conn.cursor() as cur:
         cur.execute(sql)

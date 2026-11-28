@@ -88,6 +88,8 @@ CREATE TABLE IF NOT EXISTS dim_candidato (
     rede_escola               text,
     trajetoria_ensino_medio   text,
     situacao_conclusao        text,
+    -- Codigo relativo TP_ANO_CONCLUIU (1 = ano anterior etc.); 0 vira NULL.
+    -- O codigo maximo pode ser categoria aberta ("antes de AAAA") e varia por edicao.
     anos_desde_conclusao      smallint,
     treineiro                 boolean NOT NULL DEFAULT false,
     CONSTRAINT dim_candidato_chave_unica UNIQUE (chave)

@@ -31,9 +31,9 @@ def test_nomes_staging_remove_acentos_e_deduplica():
 
 
 def test_case_label_normaliza_codigo():
-    sql = load.case_label("s.\"tp_sexo\"", load.SEXO)
+    sql = load.case_label('s."tp_sexo"', load.SEXO)
 
-    assert "upper(trim(s.\"tp_sexo\"))" in sql
+    assert 'upper(trim(s."tp_sexo"))' in sql
     assert "WHEN 'M' THEN 'Masculino'" in sql
     assert "WHEN 'F' THEN 'Feminino'" in sql
 
@@ -71,13 +71,34 @@ def test_rede_escola_e_trajetoria_sao_colunas_separadas():
     antigo = load.sql_dim_candidato(staging, 2023)
     novo = load.sql_dim_candidato(staging, 2024)
 
-    assert 's."tp_escola"' in antigo
-    assert "trajetoria_ensino_medio" in antigo
-    assert 's."q023"' in novo
-    assert "rede_escola" in novo
-    # 2024-2025: rede_escola vem de TP_ESCOLA, nao de Q023
-    assert "NULL::text" in antigo  # trajetoria nula ate 2023
-    assert "NULL::text" in novo    # rede_escola nula em 2024+
+    # 2015-2023: rede_escola vem de TP_ESCOLA; trajetoria_ensino_medio fica nula
+    linhas_antigo = antigo.splitlines()
+    idx_escola = next(
+        i for i, line in enumerate(linhas_antigo)
+        if 's."tp_escola"' in line and "concat_ws" not in line
+    )
+    idx_traj_nula = next(
+        i for i, line in enumerate(linhas_antigo) if line.strip() == "NULL::text,"
+    )
+    idx_conclusao = next(
+        i for i, line in enumerate(linhas_antigo) if "Conclui no ano do exame" in line
+    )
+    assert idx_escola < idx_traj_nula < idx_conclusao
+    assert 's."q023"' not in antigo
+
+    # 2024-2025: trajetoria_ensino_medio vem de Q023; rede_escola fica nula
+    linhas_novo = novo.splitlines()
+    idx_rede_nula = next(
+        i for i, line in enumerate(linhas_novo) if line.strip() == "NULL::text,"
+    )
+    idx_q023 = next(
+        i for i, line in enumerate(linhas_novo)
+        if 's."q023"' in line and "concat_ws" not in line
+    )
+    idx_conclusao_novo = next(
+        i for i, line in enumerate(linhas_novo) if "Conclui no ano do exame" in line
+    )
+    assert idx_rede_nula < idx_q023 < idx_conclusao_novo
 
 
 def test_anos_desde_conclusao_guarda_codigo_relativo():

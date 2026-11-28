@@ -30,9 +30,7 @@ def resumir_plano(plano: dict) -> dict:
 
     visitar(plano["Plan"])
     relacoes = sorted({no["Relation Name"] for no in nos if "Relation Name" in no})
-    buffers = sum(
-        no.get("Shared Hit Blocks", 0) + no.get("Shared Read Blocks", 0) for no in nos
-    )
+    buffers = sum(no.get("Shared Hit Blocks", 0) + no.get("Shared Read Blocks", 0) for no in nos)
     return {
         "relacoes": relacoes,
         "buffers": buffers,

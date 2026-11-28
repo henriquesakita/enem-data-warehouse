@@ -53,3 +53,29 @@ def test_anos_sem_chave_de_ligacao_nao_tem_sk_candidato():
         )
         for ano, n in cur.fetchall():
             assert n == 0, f"ano {ano} deveria ter sk_candidato nulo"
+
+
+def test_rede_e_trajetoria_separadas_por_layout():
+    from db import connect
+
+    with connect() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT p.ano,
+                   count(*) FILTER (WHERE c.rede_escola IS NOT NULL) AS com_rede,
+                   count(*) FILTER (WHERE c.trajetoria_ensino_medio IS NOT NULL) AS com_trajetoria
+            FROM enem.fato_participante p
+            JOIN enem.dim_candidato c ON c.sk_candidato = p.sk_candidato
+            GROUP BY p.ano
+            ORDER BY p.ano
+            """
+        )
+        rows = cur.fetchall()
+        assert rows, "sem dados em fato_participante"
+        for ano, com_rede, com_trajetoria in rows:
+            if ano <= 2023:
+                assert com_rede > 0, f"{ano}: esperado rede_escola preenchida"
+                assert com_trajetoria == 0, f"{ano}: trajetoria_ensino_medio deveria ser nula"
+            else:
+                assert com_trajetoria > 0, f"{ano}: esperado trajetoria_ensino_medio preenchida"
+                assert com_rede == 0, f"{ano}: rede_escola deveria ser nula em layout split"

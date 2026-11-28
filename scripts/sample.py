@@ -56,18 +56,14 @@ def resposta_sintetica(valor: str, semente: int) -> str:
     saida: list[str] = []
     for posicao, caractere in enumerate(valor):
         if caractere in LETRAS:
-            resumo = hashlib.blake2s(
-                f"{semente}:{posicao}".encode(), digest_size=1
-            ).digest()
+            resumo = hashlib.blake2s(f"{semente}:{posicao}".encode(), digest_size=1).digest()
             saida.append(LETRAS[resumo[0] % len(LETRAS)])
         else:
             saida.append(caractere)
     return "".join(saida)
 
 
-def anonimizar(
-    linha: list[str], cabecalho: list[str], indice: int, ano: int
-) -> list[str]:
+def anonimizar(linha: list[str], cabecalho: list[str], indice: int, ano: int) -> list[str]:
     """Substitui identificadores e respostas de uma linha do CSV."""
     valores = list(linha)
     posicoes = {nome.strip().lstrip("\ufeff").upper(): i for i, nome in enumerate(cabecalho)}

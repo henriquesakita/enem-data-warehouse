@@ -2,6 +2,13 @@
 -- Cada particao de fato_resultado herda os indices definidos na tabela pai.
 -- A chave primaria (ano, chave_natural) ja cobre a poda por ano e a busca
 -- pontual; os indices abaixo cobrem os joins e agrupamentos analiticos.
+--
+-- Indices secundarios de fato removidos por idx_scan = 0 em
+-- pg_stat_user_indexes nas particoes carregadas (2019, 2023-2025):
+-- fato_participante_candidato_idx, fato_participante_socio_idx,
+-- fato_resultado_candidato_idx, fato_resultado_socio_idx,
+-- fato_resultado_redacao_idx. Reavalie com pg_stat_user_indexes apos cargas
+-- novas ou mudancas de consultas.
 
 BEGIN;
 SET search_path TO enem, public;

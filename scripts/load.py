@@ -134,15 +134,16 @@ TIPO_ESCOLA = {
     "3": "Privada",
 }
 
-# 2024-2025: Q023 (trajetoria no ensino medio). Conceito diferente de
-# TP_ESCOLA (tipo de escola declarada no ano de conclusao): Q023 descreve o
-# historico do participante, nao a dependencia administrativa da escola.
+# 2024-2025: Q023 (tipo de escola frequentada no ensino medio). Conceito
+# diferente de TP_ESCOLA (tipo de escola do concluinte, 2015-2023).
+# Codigos conforme dicionario oficial do Inep (Microdados Enem 2024).
 TRAJETORIA_ENSINO_MEDIO = {
     "A": "Somente em escola pública",
-    "B": "Parte em escola pública e parte em particular sem bolsa integral",
-    "C": "Parte em escola pública e parte em particular com bolsa integral",
-    "D": "Somente em escola particular",
-    "E": "Não frequentou escola",
+    "B": "Parte em escola pública e parte em privada sem bolsa integral",
+    "C": "Parte em escola pública e parte em privada com bolsa integral",
+    "D": "Somente em escola privada sem bolsa integral",
+    "E": "Somente em escola privada com bolsa integral",
+    "F": "Não frequentou escola de ensino médio",
 }
 
 ESCOLARIDADE = {
@@ -251,9 +252,7 @@ def detectar_encoding(fonte: Fonte) -> str:
 def localizar_fonte(ano: int, kind: str, pattern: str) -> Fonte:
     base = data_dir() / "raw" / str(ano)
     if not base.exists():
-        raise FileNotFoundError(
-            f"{base} nao existe. Rode: python scripts/download.py --ano {ano}"
-        )
+        raise FileNotFoundError(f"{base} nao existe. Rode: python scripts/download.py --ano {ano}")
 
     regex = re.compile(pattern, re.IGNORECASE)
 
@@ -282,8 +281,7 @@ def localizar_fonte(ano: int, kind: str, pattern: str) -> Fonte:
             continue
 
     raise FileNotFoundError(
-        f"nenhum CSV que case com {pattern!r} em {base}. "
-        "O download pode estar incompleto."
+        f"nenhum CSV que case com {pattern!r} em {base}. O download pode estar incompleto."
     )
 
 
@@ -331,9 +329,7 @@ def criar_staging(conn, fonte: Fonte, cabecalho: list[str], nomes: list[str]) ->
     with conn.cursor() as cur:
         cur.execute(f"DROP TABLE IF EXISTS {tabela}")
         # UNLOGGED evita WAL para uma tabela que existe só durante a carga.
-        cur.execute(
-            f"CREATE UNLOGGED TABLE {tabela} ({colunas}) WITH (autovacuum_enabled = false)"
-        )
+        cur.execute(f"CREATE UNLOGGED TABLE {tabela} ({colunas}) WITH (autovacuum_enabled = false)")
     return tabela
 
 
@@ -437,9 +433,7 @@ def campos_candidato(ano: int) -> list[str]:
 
 
 def chave_candidato(st: Staging, ano: int) -> str:
-    partes = ", ".join(
-        f"upper(trim(coalesce({C(st, c)}, '')))" for c in campos_candidato(ano)
-    )
+    partes = ", ".join(f"upper(trim(coalesce({C(st, c)}, '')))" for c in campos_candidato(ano))
     return f"concat_ws('|', {partes})"
 
 
@@ -467,20 +461,20 @@ INSERT INTO enem.dim_candidato
      anos_desde_conclusao, treineiro)
 SELECT DISTINCT
     {chave_candidato(st, ano)},
-    {case_label(C(st, 'TP_SEXO'), SEXO)},
-    {case_label(C(st, 'TP_FAIXA_ETARIA'), FAIXA_ETARIA)},
-    {case_label(C(st, 'TP_COR_RACA'), COR_RACA)},
-    {case_label(C(st, 'TP_ESTADO_CIVIL'), ESTADO_CIVIL)},
-    {case_label(C(st, 'TP_NACIONALIDADE'), NACIONALIDADE)},
-    {case_label(C(st, 'TP_ENSINO'), TIPO_ENSINO)},
+    {case_label(C(st, "TP_SEXO"), SEXO)},
+    {case_label(C(st, "TP_FAIXA_ETARIA"), FAIXA_ETARIA)},
+    {case_label(C(st, "TP_COR_RACA"), COR_RACA)},
+    {case_label(C(st, "TP_ESTADO_CIVIL"), ESTADO_CIVIL)},
+    {case_label(C(st, "TP_NACIONALIDADE"), NACIONALIDADE)},
+    {case_label(C(st, "TP_ENSINO"), TIPO_ENSINO)},
     {rede},
     {trajetoria},
-    {case_label(C(st, 'TP_ST_CONCLUSAO'), SITUACAO_CONCLUSAO)},
+    {case_label(C(st, "TP_ST_CONCLUSAO"), SITUACAO_CONCLUSAO)},
     CASE WHEN {ano_concluiu} ~ '^[0-9]+$' AND {ano_concluiu} <> '0'
          THEN {ano_concluiu}::smallint END,
-    upper(trim(coalesce({C(st, 'IN_TREINEIRO')}, '0'))) = '1'
+    upper(trim(coalesce({C(st, "IN_TREINEIRO")}, '0'))) = '1'
 FROM {st.tabela} s
-WHERE {safe_bigint(C(st, 'NU_INSCRICAO'))} IS NOT NULL
+WHERE {safe_bigint(C(st, "NU_INSCRICAO"))} IS NOT NULL
 ON CONFLICT (chave) DO NOTHING;
 """
 
@@ -494,12 +488,10 @@ def sql_dim_socio(st: Staging, ano: int) -> str:
     computador = C(st, c["computador"])
 
     tem_dado = " OR ".join(
-        f"coalesce(trim({x}), '') <> ''"
-        for x in (pai, mae, moradores, renda, internet, computador)
+        f"coalesce(trim({x}), '') <> ''" for x in (pai, mae, moradores, renda, internet, computador)
     )
     renda_codigo = (
-        f"(CASE WHEN upper(trim({renda})) ~ '^[A-Q]$' "
-        f"THEN upper(trim({renda}))::char(1) END)"
+        f"(CASE WHEN upper(trim({renda})) ~ '^[A-Q]$' THEN upper(trim({renda}))::char(1) END)"
     )
     return f"""
 INSERT INTO enem.dim_socioeconomico
@@ -562,18 +554,18 @@ INSERT INTO enem.dim_escola
      uf, dependencia, localizacao, situacao_funcionamento)
 SELECT DISTINCT ON (t.codigo)
        {ano}, t.codigo, t.nome, t.codigo_municipio, t.municipio, t.uf,
-       {case_label('t.dependencia', DEPENDENCIA)},
-       {case_label('t.localizacao', LOCALIZACAO)},
-       {case_label('t.situacao', SITUACAO_FUNCIONAMENTO)}
+       {case_label("t.dependencia", DEPENDENCIA)},
+       {case_label("t.localizacao", LOCALIZACAO)},
+       {case_label("t.situacao", SITUACAO_FUNCIONAMENTO)}
 FROM (
     SELECT {safe_bigint(codigo)} AS codigo,
            {nome} AS nome,
-           {safe_int(C(st, 'CO_MUNICIPIO_ESC'))} AS codigo_municipio,
+           {safe_int(C(st, "CO_MUNICIPIO_ESC"))} AS codigo_municipio,
            {municipio} AS municipio,
            upper(trim({uf})) AS uf,
-           {C(st, 'TP_DEPENDENCIA_ADM_ESC')} AS dependencia,
-           {C(st, 'TP_LOCALIZACAO_ESC')} AS localizacao,
-           {C(st, 'TP_SIT_FUNC_ESC')} AS situacao
+           {C(st, "TP_DEPENDENCIA_ADM_ESC")} AS dependencia,
+           {C(st, "TP_LOCALIZACAO_ESC")} AS localizacao,
+           {C(st, "TP_SIT_FUNC_ESC")} AS situacao
     FROM {st.tabela} s
 ) t
 WHERE t.codigo IS NOT NULL
@@ -586,8 +578,8 @@ ON CONFLICT (ano_referencia, codigo_escola)
 
 def join_localidade(st: Staging) -> str:
     return f"""LEFT JOIN enem.dim_localidade dl
-        ON dl.codigo_municipio = {safe_int(C(st, 'CO_MUNICIPIO_PROVA'))}
-       AND dl.uf = upper(trim({C(st, 'SG_UF_PROVA')}))"""
+        ON dl.codigo_municipio = {safe_int(C(st, "CO_MUNICIPIO_PROVA"))}
+       AND dl.uf = upper(trim({C(st, "SG_UF_PROVA")}))"""
 
 
 def sql_fato_participante(st: Staging, ano: int) -> str:
@@ -633,17 +625,17 @@ SELECT
     de.sk_escola,
     {candidato},
     {socio},
-    {safe_smallint(C(st, 'TP_PRESENCA_CN'), 0, 2)},
-    {safe_smallint(C(st, 'TP_PRESENCA_CH'), 0, 2)},
-    {safe_smallint(C(st, 'TP_PRESENCA_LC'), 0, 2)},
-    {safe_smallint(C(st, 'TP_PRESENCA_MT'), 0, 2)},
-    {case_label(C(st, 'TP_LINGUA'), LINGUA)},
-    {safe_smallint(C(st, 'TP_STATUS_REDACAO'), 0, 9)},
-    {safe_numeric(C(st, 'NU_NOTA_CN'))},
-    {safe_numeric(C(st, 'NU_NOTA_CH'))},
-    {safe_numeric(C(st, 'NU_NOTA_LC'))},
-    {safe_numeric(C(st, 'NU_NOTA_MT'))},
-    {safe_numeric(C(st, 'NU_NOTA_REDACAO'))}
+    {safe_smallint(C(st, "TP_PRESENCA_CN"), 0, 2)},
+    {safe_smallint(C(st, "TP_PRESENCA_CH"), 0, 2)},
+    {safe_smallint(C(st, "TP_PRESENCA_LC"), 0, 2)},
+    {safe_smallint(C(st, "TP_PRESENCA_MT"), 0, 2)},
+    {case_label(C(st, "TP_LINGUA"), LINGUA)},
+    {safe_smallint(C(st, "TP_STATUS_REDACAO"), 0, 9)},
+    {safe_numeric(C(st, "NU_NOTA_CN"))},
+    {safe_numeric(C(st, "NU_NOTA_CH"))},
+    {safe_numeric(C(st, "NU_NOTA_LC"))},
+    {safe_numeric(C(st, "NU_NOTA_MT"))},
+    {safe_numeric(C(st, "NU_NOTA_REDACAO"))}
 FROM {st.tabela} s
 {join_localidade(st)}
 LEFT JOIN enem.dim_escola de
@@ -663,8 +655,7 @@ ON CONFLICT (ano, nu_registro) DO NOTHING;
 def registrar_inicio(conn, ano: int, fonte: str, arquivo: str) -> int:
     with conn.cursor() as cur:
         cur.execute(
-            "INSERT INTO enem.carga_log (ano, fonte, arquivo) VALUES (%s, %s, %s) "
-            "RETURNING id",
+            "INSERT INTO enem.carga_log (ano, fonte, arquivo) VALUES (%s, %s, %s) RETURNING id",
             (ano, fonte, arquivo),
         )
         return cur.fetchone()[0]
@@ -688,6 +679,52 @@ def resumir_erro(exc: Exception) -> str:
     """
     sqlstate = getattr(exc, "sqlstate", None)
     return f"{type(exc).__name__}" + (f" (SQLSTATE {sqlstate})" if sqlstate else "")
+
+
+def contar_nao_mapeados(conn, st: Staging, ano: int) -> dict[str, int]:
+    """Conta codigos brutos preenchidos que nao estao no mapeamento conhecido.
+
+    Esses valores viram NULL na dimensao/fato; registrar a contagem evita
+    regressao silenciosa quando um dicionario novo traz codigos inesperados.
+    """
+    checks: list[tuple[str, set[str]]] = [
+        ("TP_SEXO", set(SEXO)),
+        ("TP_FAIXA_ETARIA", set(FAIXA_ETARIA)),
+        ("TP_COR_RACA", set(COR_RACA)),
+        ("TP_ESTADO_CIVIL", set(ESTADO_CIVIL)),
+        ("TP_NACIONALIDADE", set(NACIONALIDADE)),
+        ("TP_ST_CONCLUSAO", set(SITUACAO_CONCLUSAO)),
+        ("TP_ENSINO", set(TIPO_ENSINO)),
+        ("TP_PRESENCA_CN", {"0", "1", "2"}),
+        ("TP_PRESENCA_CH", {"0", "1", "2"}),
+        ("TP_PRESENCA_LC", {"0", "1", "2"}),
+        ("TP_PRESENCA_MT", {"0", "1", "2"}),
+        ("TP_STATUS_REDACAO", {str(i) for i in range(10)}),
+        ("TP_LINGUA", set(LINGUA)),
+    ]
+    if ano <= 2023:
+        checks.append(("TP_ESCOLA", set(TIPO_ESCOLA)))
+    else:
+        checks.append(("Q023", set(TRAJETORIA_ENSINO_MEDIO)))
+
+    achados: dict[str, int] = {}
+    with conn.cursor() as cur:
+        for col, validos in checks:
+            if col not in st.colmap:
+                continue
+            raw = C(st, col)
+            placeholders = ", ".join(["%s"] * len(validos))
+            params = [v.upper() for v in validos]
+            cur.execute(
+                f"SELECT count(*) FROM {st.tabela} s "
+                f"WHERE trim(coalesce({raw}, '')) <> '' "
+                f"AND upper(trim({raw})) NOT IN ({placeholders})",
+                params,
+            )
+            n = cur.fetchone()[0]
+            if n:
+                achados[col] = n
+    return achados
 
 
 def executar(conn, sql: str, descricao: str) -> int:
@@ -770,21 +807,29 @@ def carregar_ano(conn, ano: int, limite: int | None, manter_staging: bool) -> No
         if col in st.colmap:
             with conn.cursor() as cur:
                 cur.execute(
-                    f"SELECT count(*) FROM {st.tabela} s "
-                    f"WHERE {safe_bigint(C(st, col))} IS NULL"
+                    f"SELECT count(*) FROM {st.tabela} s WHERE {safe_bigint(C(st, col))} IS NULL"
                 )
                 descartadas[st.kind] = cur.fetchone()[0]
+
+    nao_mapeados: dict[str, dict[str, int]] = {}
+    for kind, st in stagings.items():
+        nao_mapeados[kind] = contar_nao_mapeados(conn, st, ano)
+        if nao_mapeados[kind]:
+            resumo = ", ".join(f"{c}={n}" for c, n in sorted(nao_mapeados[kind].items()))
+            print(f"  aviso: codigos nao mapeados ({kind}): {resumo}")
 
     with conn.cursor() as cur:
         for kind, log_id in log_ids.items():
             carregadas = n_resultado if kind in ("single", "resultados") else n_participante
-            detalhe = None
+            partes = []
             d = descartadas.get(kind, 0)
             if d:
-                detalhe = f"descartadas_sem_id={d}"
+                partes.append(f"descartadas_sem_id={d}")
+            for col, n in sorted(nao_mapeados.get(kind, {}).items()):
+                partes.append(f"nao_mapeado.{col}={n}")
             if carregadas == 0 and stagings[kind].linhas > 0:
-                sufixo = "reexecucao_sem_novas_linhas"
-                detalhe = f"{detalhe}; {sufixo}" if detalhe else sufixo
+                partes.append("reexecucao_sem_novas_linhas")
+            detalhe = "; ".join(partes) if partes else None
             cur.execute(
                 "UPDATE enem.carga_log SET linhas_carregadas = %s, status = 'ok', "
                 "detalhe = COALESCE(%s, detalhe) WHERE id = %s",

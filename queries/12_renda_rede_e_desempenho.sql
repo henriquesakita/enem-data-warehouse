@@ -36,4 +36,6 @@ SELECT
     )::numeric, 1) AS diferenca_privada_publica
 FROM base
 GROUP BY ano, renda_faixa_ordinal, renda_faixa_codigo
+HAVING count(*) FILTER (WHERE rede = 'Pública') >= 30
+   AND count(*) FILTER (WHERE rede = 'Privada') >= 30
 ORDER BY ano, renda_faixa_ordinal;

@@ -6,7 +6,10 @@
 --   python scripts/quality.py
 -- ou cole este arquivo no cliente SQL de preferência.
 
-WITH checks AS (
+WITH params AS (
+    SELECT 1000000::bigint AS limiar_cobertura
+),
+checks AS (
 
     -- Estrutura ------------------------------------------------------------
     SELECT 'dim_tempo cobre 2015-2025' AS verificacao,
@@ -217,16 +220,16 @@ WITH checks AS (
     UNION ALL
     SELECT 'fato_participante ' || ano,
            count(*)::text,
-           '> 1.000.000',
-           count(*) > 1000000
+           '> ' || (SELECT limiar_cobertura::text FROM params),
+           count(*) > (SELECT limiar_cobertura FROM params)
     FROM enem.fato_participante
     GROUP BY ano
 
     UNION ALL
     SELECT 'fato_resultado ' || ano,
            count(*)::text,
-           '> 1.000.000',
-           count(*) > 1000000
+           '> ' || (SELECT limiar_cobertura::text FROM params),
+           count(*) > (SELECT limiar_cobertura FROM params)
     FROM enem.fato_resultado
     GROUP BY ano
 
@@ -234,8 +237,10 @@ WITH checks AS (
     UNION ALL
     SELECT 'fato_resultado ' || ano || ' com sk_candidato',
            count(sk_candidato)::text,
-           CASE WHEN ano >= 2024 THEN '0 (sem chave de ligacao)' ELSE '> 1.000.000' END,
-           CASE WHEN ano >= 2024 THEN count(sk_candidato) = 0 ELSE count(sk_candidato) > 1000000 END
+           CASE WHEN ano >= 2024 THEN '0 (sem chave de ligacao)'
+                ELSE '> ' || (SELECT limiar_cobertura::text FROM params) END,
+           CASE WHEN ano >= 2024 THEN count(sk_candidato) = 0
+                ELSE count(sk_candidato) > (SELECT limiar_cobertura FROM params) END
     FROM enem.fato_resultado
     GROUP BY ano
 )

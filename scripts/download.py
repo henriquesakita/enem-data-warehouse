@@ -64,13 +64,16 @@ def baixar(ano: int, forcar: bool = False) -> Path:
             modo = "ab" if inicio and resposta.status_code == 206 else "wb"
             if modo == "wb":
                 inicio = 0
-            with destino.open(modo) as arquivo, tqdm(
-                total=total,
-                initial=inicio,
-                unit="B",
-                unit_scale=True,
-                desc=f"ENEM {ano}",
-            ) as barra:
+            with (
+                destino.open(modo) as arquivo,
+                tqdm(
+                    total=total,
+                    initial=inicio,
+                    unit="B",
+                    unit_scale=True,
+                    desc=f"ENEM {ano}",
+                ) as barra,
+            ):
                 for bloco in resposta.iter_content(chunk_size=4 * 1024 * 1024):
                     if bloco:
                         arquivo.write(bloco)
@@ -111,7 +114,9 @@ def main() -> int:
     parser.add_argument("--force", action="store_true", help="baixa de novo mesmo se ja existir")
     args = parser.parse_args()
 
-    anos = list(range(2015, 2026)) if args.todos else (args.anos or ([args.ano] if args.ano else []))
+    anos = (
+        list(range(2015, 2026)) if args.todos else (args.anos or ([args.ano] if args.ano else []))
+    )
     if not anos:
         parser.error("informe --ano, --anos ou --todos")
 
