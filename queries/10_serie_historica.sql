@@ -1,17 +1,21 @@
--- Pergunta: como evoluíram as médias por área entre as edições carregadas?
+-- Pergunta: como evoluiram as medias por area entre as edicoes carregadas?
 -- Recorte: participantes presentes nos quatro dias e com as cinco notas.
--- Cuidado: a composição de participantes muda a cada ano, então a série
--- descreve quem fez a prova, não uma coorte fixa.
+-- Cuidado: a composicao de participantes muda a cada ano, entao a serie
+-- descreve quem fez a prova, nao uma coorte fixa.
 
 SELECT
     ano,
     count(*) AS participantes,
-    round(avg(nota_cn), 1)      AS media_cn,
-    round(avg(nota_ch), 1)      AS media_ch,
-    round(avg(nota_lc), 1)      AS media_lc,
-    round(avg(nota_mt), 1)      AS media_mt,
-    round(avg(nota_redacao), 1) AS media_redacao,
-    round(avg((nota_cn + nota_ch + nota_lc + nota_mt + nota_redacao) / 5.0), 1) AS media_geral
+    round(avg(nota_cn)::numeric, 1)      AS media_cn,
+    round(avg(nota_ch)::numeric, 1)      AS media_ch,
+    round(avg(nota_lc)::numeric, 1)      AS media_lc,
+    round(avg(nota_mt)::numeric, 1)      AS media_mt,
+    round(avg(nota_redacao)::numeric, 1) AS media_redacao,
+    round(avg((nota_cn + nota_ch + nota_lc + nota_mt + nota_redacao) / 5.0)::numeric, 1) AS media_geral,
+    round(percentile_cont(0.5) WITHIN GROUP (
+        ORDER BY (nota_cn + nota_ch + nota_lc + nota_mt + nota_redacao) / 5.0
+    )::numeric, 1) AS mediana_geral,
+    count(*) FILTER (WHERE nota_redacao = 0) AS redacoes_nota_zero
 FROM enem.fato_resultado
 WHERE presenca_cn = 1 AND presenca_ch = 1
   AND presenca_lc = 1 AND presenca_mt = 1

@@ -133,4 +133,4 @@ jobs:
       - name: Consultas anal?ticas (amostra)
         run: |
           python scripts/run_queries.py --saida /tmp/results-smoke
-          test "$(ls /tmp/results-smoke/*.csv | wc -l)" -ge 11
+          test "$(ls /tmp/results-smoke/*.csv | wc -l)" -ge 12

@@ -16,7 +16,7 @@ dados em `data/raw` são os que aparecem nos resultados abaixo.
 - 30 checagens de qualidade executáveis por linha de comando.
 - Particionamento por ano, índices pensados para os recortes analíticos e
   medição com `EXPLAIN (ANALYZE, BUFFERS)`.
-- 11 consultas analíticas com a saída real versionada em `results/`.
+- 12 consultas analíticas com a saída real versionada em `results/`.
 - CI que roda lint, testes unitários, valida o schema e carrega as quatro
   amostras (2019, 2023, 2024 e 2025) em um PostgreSQL limpo, além de rodar
   as checagens de qualidade e as consultas analíticas.
@@ -238,8 +238,33 @@ python scripts/sample.py           # amostra em data/sample/
 pytest                             # testes unitarios
 ```
 
+Também há um `Makefile` com alvos `setup`, `load ANO=2019`, `load-all`,
+`sample`, `quality`, `queries`, `lint`, `test` e `smoke`.
+
 O `.env.example` traz as variáveis de conexão. O padrão é `localhost:5432`,
 banco `enem`, usuário `postgres`.
+
+## Fluxo de carga
+
+```mermaid
+flowchart LR
+    A["Microdados INEP<br/>ZIP/CSV"] --> B["scripts/download.py"]
+    B --> C["data/raw/ano/"]
+    C --> D["scripts/load.py"]
+    D --> E["staging UNLOGGED<br/>1 coluna por campo CSV"]
+    E --> F["dimensões<br/>candidato, socio, localidade, escola"]
+    E --> G["fatos<br/>participante, resultado"]
+    F --> H["sql/02_views.sql"]
+    G --> H
+    H --> I["queries/*.sql"]
+    I --> J["results/*.csv"]
+```
+
+As transforma??es rodam em transa??o por ano para dimensões e fatos; em falha,
+o `carga_log` recebe o erro resumido (tipo/SQLSTATE) sem copiar valores da
+linha.
+
+O mapeamento coluna original → DW está em [`docs/dicionario_dados.md`](docs/dicionario_dados.md).
 
 ## Consultas
 
@@ -256,6 +281,7 @@ banco `enem`, usuário `postgres`.
 | `09_treineiros.sql` | Treineiros e concluintes têm desempenhos diferentes? |
 | `10_serie_historica.sql` | Como evoluíram as médias entre as edições? |
 | `11_escolas_destaque.sql` | Quais escolas tiveram os melhores resultados em 2024-2025? |
+| `12_renda_rede_e_desempenho.sql` | A diferença entre rede pública e privada se mantém dentro da mesma faixa de renda? |
 
 A saída completa de cada uma está em `results/`, em CSV com separador `;` e
 vírgula decimal, pronto para abrir no Excel em português. Todas são agregações:
@@ -385,9 +411,12 @@ Resultado da última execução: **30 checagens, 0 falhas**.
   mostra a cobertura; não trate a diferença 2019-2025 como série contínua.
 - **Média simples das cinco notas.** É uma medida descritiva, não a nota oficial
   do ENEM, que usa a TRI por área e trata as notas de forma independente.
-- **2015 a 2018 têm layout mapeado, mas não validado.** As regras estão em
-  `scripts/load.py`, mas a carga foi exercitada apenas com 2019, 2023, 2024 e
-  2025; faltam os arquivos em `data/raw` para confirmar os layouts anteriores.
+- **2015 a 2018 e 2020 a 2022 têm layout mapeado, mas não carregados.** As
+  regras estão em `scripts/load.py`, mas a carga exercitada neste repositório
+  cobre 2019, 2023, 2024 e 2025. Os anos 2020-2022 (pandemia) e 2015-2018 não
+  foram carregados por custo de armazenamento/processamento e porque os arquivos
+  não estão em `data/raw`; a coluna `eh_ano_pandemia` existe em `dim_tempo`,
+  mas só terá efeito quando esses anos forem carregados.
 - **Sem dados pessoais.** O projeto usa apenas os microdados públicos, sem
   tentativa de reidentificação.
 
