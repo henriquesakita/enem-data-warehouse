@@ -74,12 +74,11 @@ def test_rede_escola_e_trajetoria_sao_colunas_separadas():
     # 2015-2023: rede_escola vem de TP_ESCOLA; trajetoria_ensino_medio fica nula
     linhas_antigo = antigo.splitlines()
     idx_escola = next(
-        i for i, line in enumerate(linhas_antigo)
+        i
+        for i, line in enumerate(linhas_antigo)
         if 's."tp_escola"' in line and "concat_ws" not in line
     )
-    idx_traj_nula = next(
-        i for i, line in enumerate(linhas_antigo) if line.strip() == "NULL::text,"
-    )
+    idx_traj_nula = next(i for i, line in enumerate(linhas_antigo) if line.strip() == "NULL::text,")
     idx_conclusao = next(
         i for i, line in enumerate(linhas_antigo) if "Conclui no ano do exame" in line
     )
@@ -88,12 +87,9 @@ def test_rede_escola_e_trajetoria_sao_colunas_separadas():
 
     # 2024-2025: trajetoria_ensino_medio vem de Q023; rede_escola fica nula
     linhas_novo = novo.splitlines()
-    idx_rede_nula = next(
-        i for i, line in enumerate(linhas_novo) if line.strip() == "NULL::text,"
-    )
+    idx_rede_nula = next(i for i, line in enumerate(linhas_novo) if line.strip() == "NULL::text,")
     idx_q023 = next(
-        i for i, line in enumerate(linhas_novo)
-        if 's."q023"' in line and "concat_ws" not in line
+        i for i, line in enumerate(linhas_novo) if 's."q023"' in line and "concat_ws" not in line
     )
     idx_conclusao_novo = next(
         i for i, line in enumerate(linhas_novo) if "Conclui no ano do exame" in line
