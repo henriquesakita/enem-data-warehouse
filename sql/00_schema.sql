@@ -77,25 +77,28 @@ CREATE UNIQUE INDEX IF NOT EXISTS dim_escola_ano_codigo_uidx
     WHERE codigo_escola IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS dim_candidato (
-    sk_candidato       bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    chave              text NOT NULL,
-    sexo               text,
-    faixa_etaria       text,
-    cor_raca           text,
-    estado_civil       text,
-    nacionalidade      text,
-    tipo_ensino        text,
-    rede_escola        text,
-    situacao_conclusao text,
-    ano_conclusao_em   smallint,
-    treineiro          boolean NOT NULL DEFAULT false,
+    sk_candidato              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    chave                     text NOT NULL,
+    sexo                      text,
+    faixa_etaria              text,
+    cor_raca                  text,
+    estado_civil              text,
+    nacionalidade             text,
+    tipo_ensino               text,
+    rede_escola               text,
+    trajetoria_ensino_medio   text,
+    situacao_conclusao        text,
+    anos_desde_conclusao      smallint,
+    treineiro                 boolean NOT NULL DEFAULT false,
     CONSTRAINT dim_candidato_chave_unica UNIQUE (chave)
 );
 
 COMMENT ON TABLE dim_candidato IS
     'Atributos demograficos e escolares do participante. '
-    'rede_escola vem de TP_ESCOLA (2015-2023) e de Q023 (2024-2025). '
-    'chave agrega os codigos originais e e usada para carga idempotente.';
+    'rede_escola vem de TP_ESCOLA (2015-2023); trajetoria_ensino_medio vem '
+    'de Q023 (2024-2025). Os conceitos sao diferentes e nao devem ser tratados '
+    'como a mesma variavel. chave agrega os codigos originais e e usada para '
+    'carga idempotente.';
 
 CREATE TABLE IF NOT EXISTS dim_socioeconomico (
     sk_socioeconomico       bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

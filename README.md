@@ -17,8 +17,9 @@ dados em `data/raw` são os que aparecem nos resultados abaixo.
 - Particionamento por ano, índices pensados para os recortes analíticos e
   medição com `EXPLAIN (ANALYZE, BUFFERS)`.
 - 11 consultas analíticas com a saída real versionada em `results/`.
-- CI que roda lint, testes unitários, valida o schema e carrega a amostra em um
-  PostgreSQL limpo.
+- CI que roda lint, testes unitários, valida o schema e carrega as quatro
+  amostras (2019, 2023, 2024 e 2025) em um PostgreSQL limpo, além de rodar
+  as checagens de qualidade e as consultas analíticas.
 
 ## Fonte dos dados
 
@@ -89,8 +90,9 @@ erDiagram
         text faixa_etaria
         text cor_raca
         text rede_escola
+        text trajetoria_ensino_medio
         text situacao_conclusao
-        smallint ano_conclusao_em
+        smallint anos_desde_conclusao
         boolean treineiro
     }
     dim_socioeconomico {
@@ -268,12 +270,19 @@ contra 746,3 em 2019.
 a de quem se declara indígena é 475,6, uma diferença de 73,1 pontos. Em 2023, a
 distância aumenta: 568,9 contra 479,2, ou 89,7 pontos.
 
-**Rede pública e privada.** Entre quem tem rede declarada e as cinco notas, a
-média geral da rede privada foi 604,1 em 2019 contra 504,4 da pública, uma
-diferença de 99,7 pontos. Em 2023 a distância foi de 100,3 pontos (616,1 contra
-515,8), em 2024 de 103,3 (614,1 contra 510,8) e em 2025 de 107,3 (610,5 contra
-503,1). A cobertura do recorte varia de 32,9% a 39,9% dos participantes
-completos, porque a rede só é conhecida para quem declarou a escola.
+**Rede pública e privada.** A definição de rede muda entre os períodos, então
+os números abaixo não formam uma série comparável.
+
+- **2019 e 2023 (TP_ESCOLA, autodeclarada por concluintes):** a média geral da
+  rede privada foi 604,1 contra 504,4 da pública em 2019 (+99,7 pontos), e
+  616,1 contra 515,8 em 2023 (+100,3). A cobertura foi de 39,9% e 38,5% dos
+  participantes com as cinco notas.
+- **2024 e 2025 (dependência administrativa da escola identificável):** 614,1
+  contra 510,8 em 2024 (+103,3) e 610,5 contra 503,1 em 2025 (+107,3), com
+  cobertura de 36,1% em ambos os anos.
+
+A diferença entre os dois períodos mistura mudança de metodologia com viés de
+seleção: em 2024-2025 a rede só é observada quando a escola é identificável.
 
 **Série histórica.** Entre os participantes presentes nos quatro dias e com as
 cinco notas, a média geral foi 522,6 em 2019, 540,6 em 2023, 539,3 em 2024 e
@@ -369,10 +378,11 @@ Resultado da última execução: **30 checagens, 0 falhas**.
 
 - **2024 e 2025 não ligam perfil e nota.** É uma decisão do Inep, não do modelo.
   Perguntas como "renda versus nota" ficam restritas a 2019 e 2023.
-- **A rede só existe para uma parte dos participantes.** Em 2019 e 2023,
-  `TP_ESCOLA` é respondido por quem concluiu o ensino médio no ano; em 2024 e
-  2025, `CO_ESCOLA` só vem quando a escola é identificável. A cobertura está
-  explícita na consulta 04.
+- **A rede não é comparável entre períodos.** Em 2019 e 2023, `TP_ESCOLA`
+  é autodeclarado por concluintes do ensino médio; em 2024 e 2025, a rede vem
+  da dependência administrativa da escola e só existe quando `CO_ESCOLA` é
+  identificável (~36% dos participantes). A consulta 04 separa os períodos e
+  mostra a cobertura; não trate a diferença 2019-2025 como série contínua.
 - **Média simples das cinco notas.** É uma medida descritiva, não a nota oficial
   do ENEM, que usa a TRI por área e trata as notas de forma independente.
 - **2015 a 2018 têm layout mapeado, mas não validado.** As regras estão em

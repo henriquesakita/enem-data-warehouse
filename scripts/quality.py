@@ -23,9 +23,17 @@ def main() -> int:
         action="store_true",
         help="mostra apenas as checagens com status FALHA",
     )
+    parser.add_argument(
+        "--limiar-cobertura",
+        type=int,
+        default=1_000_000,
+        help="minimo de linhas por ano nas checagens de cobertura (padrao: 1000000)",
+    )
     args = parser.parse_args()
 
     sql = (ROOT / "sql" / "04_quality_checks.sql").read_text(encoding="utf-8")
+    sql = sql.replace("1000000", str(args.limiar_cobertura))
+    sql = sql.replace("> 1.000.000", f"> {args.limiar_cobertura:,}".replace(",", "."))
 
     with connect() as conn, conn.cursor() as cur:
         cur.execute(sql)

@@ -1,13 +1,16 @@
--- Pergunta: qual é a diferença de desempenho entre a rede pública e a privada?
--- Recorte: todos os anos carregados, participantes presentes nos quatro dias
--- e com as cinco notas.
+-- Pergunta: qual e a diferenca de desempenho entre rede publica e privada?
+-- Recorte: anos carregados, participantes presentes nos quatro dias e com as
+-- cinco notas.
 --
--- A rede só existe para quem declarou a escola: até 2023, TP_ESCOLA é
--- respondido pelos concluintes do ano; em 2024 e 2025, CO_ESCOLA só vem
--- preenchido quando a escola é identificável. Por isso a coluna
--- pct_do_total mostra a cobertura do recorte em cada ano, e
--- diferenca_vs_publica mede a distância de cada rede para a pública do
--- mesmo ano (a pública fica em 0).
+-- A definicao de rede muda entre layouts e os periodos nao sao comparaveis:
+--   2015-2023: TP_ESCOLA, autodeclarado por concluintes do ensino medio.
+--   2024-2025: dependencia administrativa da escola em dim_escola, disponivel
+--              apenas quando CO_ESCOLA e identificavel (~36% dos participantes).
+--
+-- A coluna pct_do_total mostra a cobertura do recorte em cada ano. A coluna
+-- diferenca_vs_publica mede a distancia para a rede publica do mesmo ano (a
+-- publica fica em 0); compare esse valor apenas dentro do mesmo periodo
+-- metodologico.
 
 WITH completo AS (
     SELECT

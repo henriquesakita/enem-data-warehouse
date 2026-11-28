@@ -59,12 +59,12 @@ def test_safe_numeric_troca_virgula_por_ponto():
     assert "::numeric" in sql
 
 
-def test_rede_escola_usa_tp_escola_ate_2023_e_q023_depois():
+def test_rede_escola_e_trajetoria_sao_colunas_separadas():
     staging = load.Staging(
         ano=2023,
         kind="single",
         tabela="stg.raw_2023_single",
-        colmap={"TP_ESCOLA": "tp_escola", "Q023": "q023"},
+        colmap={"TP_ESCOLA": "tp_escola", "Q023": "q023", "TP_ANO_CONCLUIU": "tp_ano_concluiu"},
         linhas=0,
     )
 
@@ -72,8 +72,30 @@ def test_rede_escola_usa_tp_escola_ate_2023_e_q023_depois():
     novo = load.sql_dim_candidato(staging, 2024)
 
     assert 's."tp_escola"' in antigo
+    assert "trajetoria_ensino_medio" in antigo
     assert 's."q023"' in novo
-    assert "rede_escola" in antigo
+    assert "rede_escola" in novo
+    # 2024-2025: rede_escola vem de TP_ESCOLA, nao de Q023
+    assert "NULL::text" in antigo  # trajetoria nula ate 2023
+    assert "NULL::text" in novo    # rede_escola nula em 2024+
+
+
+def test_anos_desde_conclusao_guarda_codigo_relativo():
+    staging = load.Staging(
+        ano=2023,
+        kind="single",
+        tabela="stg.raw_2023_single",
+        colmap={"TP_ANO_CONCLUIU": "tp_ano_concluiu", "TP_ESCOLA": "tp_escola"},
+        linhas=0,
+    )
+
+    sql = load.sql_dim_candidato(staging, 2023)
+
+    assert "anos_desde_conclusao" in sql
+    assert "ano_conclusao_em" not in sql
+    # guarda o codigo bruto (1-18), nao ano absoluto
+    assert "::smallint" in sql
+    assert "2023 -" not in sql
 
 
 def test_fato_resultado_sem_chave_de_ligacao_em_2024():

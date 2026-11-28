@@ -27,8 +27,9 @@ SELECT
     c.nacionalidade,
     c.tipo_ensino,
     c.rede_escola,
+    c.trajetoria_ensino_medio,
     c.situacao_conclusao,
-    c.ano_conclusao_em,
+    c.anos_desde_conclusao,
     c.treineiro,
     s.escolaridade_pai,
     s.escolaridade_mae,
@@ -93,9 +94,12 @@ COMMENT ON VIEW vw_resultado_escola IS
     'Resultado por local de prova e escola de conclusao, sem identificadores, '
     'para todos os anos carregados.';
 
--- Rede (publica/privada) comparavel entre os dois layouts:
---   2015-2023 -> TP_ESCOLA, que ja vem em dim_candidato.rede_escola
---   2024-2025 -> dependencia administrativa da escola em dim_escola
+-- Rede (publica/privada). A definicao muda entre layouts:
+--   2015-2023 -> TP_ESCOLA, autodeclarada por concluintes do ensino medio
+--   2024-2025 -> dependencia administrativa da escola em dim_escola, apenas
+--                quando a escola e identificavel (CO_ESCOLA preenchido)
+-- Os anos 2024-2025 nao sao comparaveis diretamente com 2015-2023: a fonte,
+-- a populacao coberta e o vies de selecao sao diferentes.
 CREATE OR REPLACE VIEW vw_resultado_rede AS
 SELECT
     r.ano,
@@ -123,7 +127,8 @@ LEFT JOIN dim_escola e     ON e.sk_escola = r.sk_escola
 LEFT JOIN dim_localidade l ON l.sk_localidade = r.sk_localidade;
 
 COMMENT ON VIEW vw_resultado_rede IS
-    'Notas com rede publica/privada normalizada, sem identificadores. Usa '
-    'TP_ESCOLA ate 2023 e a dependencia administrativa da escola em 2024-2025.';
+    'Notas por rede publica/privada, sem identificadores. Ate 2023 usa '
+    'TP_ESCOLA (autodeclarada); em 2024-2025 usa dependencia administrativa '
+    'da escola identificavel. As duas definicoes nao sao comparaveis.';
 
 COMMIT;

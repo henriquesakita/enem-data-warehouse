@@ -32,13 +32,6 @@ CREATE INDEX IF NOT EXISTS dim_socioeconomico_renda_idx
 -- Fato participante
 -- ---------------------------------------------------------------------------
 
-CREATE INDEX IF NOT EXISTS fato_participante_candidato_idx
-    ON fato_participante (ano, sk_candidato);
-
-CREATE INDEX IF NOT EXISTS fato_participante_socio_idx
-    ON fato_participante (ano, sk_socioeconomico)
-    WHERE sk_socioeconomico IS NOT NULL;
-
 CREATE INDEX IF NOT EXISTS fato_participante_localidade_idx
     ON fato_participante (ano, sk_localidade);
 
@@ -52,19 +45,5 @@ CREATE INDEX IF NOT EXISTS fato_resultado_localidade_idx
 CREATE INDEX IF NOT EXISTS fato_resultado_escola_idx
     ON fato_resultado (ano, sk_escola)
     WHERE sk_escola IS NOT NULL;
-
--- Em 2024 e 2025 as colunas ficam nulas; o indice parcial evita peso morto.
-CREATE INDEX IF NOT EXISTS fato_resultado_candidato_idx
-    ON fato_resultado (ano, sk_candidato)
-    WHERE sk_candidato IS NOT NULL;
-
-CREATE INDEX IF NOT EXISTS fato_resultado_socio_idx
-    ON fato_resultado (ano, sk_socioeconomico)
-    WHERE sk_socioeconomico IS NOT NULL;
-
--- Recortes de redacao valida (nota > 0), usados nas analises de redacao.
-CREATE INDEX IF NOT EXISTS fato_resultado_redacao_idx
-    ON fato_resultado (ano, nota_redacao)
-    WHERE nota_redacao > 0;
 
 COMMIT;

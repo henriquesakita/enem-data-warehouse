@@ -134,15 +134,15 @@ TIPO_ESCOLA = {
     "3": "Privada",
 }
 
-# 2024-2025: Q023 (trajetoria no ensino medio). Normalizado para permitir
-# comparacao com TP_ESCOLA nos recortes de rede publica e privada.
-TRAJETORIA_ESCOLA = {
-    "A": "Pública",
-    "B": "Mista",
-    "C": "Mista com bolsa",
-    "D": "Privada",
-    "E": "Privada com bolsa",
-    "F": "Não frequentou",
+# 2024-2025: Q023 (trajetoria no ensino medio). Conceito diferente de
+# TP_ESCOLA (tipo de escola declarada no ano de conclusao): Q023 descreve o
+# historico do participante, nao a dependencia administrativa da escola.
+TRAJETORIA_ENSINO_MEDIO = {
+    "A": "Somente em escola pública",
+    "B": "Parte em escola pública e parte em particular sem bolsa integral",
+    "C": "Parte em escola pública e parte em particular com bolsa integral",
+    "D": "Somente em escola particular",
+    "E": "Não frequentou escola",
 }
 
 ESCOLARIDADE = {
@@ -456,12 +456,15 @@ def sql_dim_candidato(st: Staging, ano: int) -> str:
     ano_concluiu = f"trim({C(st, 'TP_ANO_CONCLUIU')})"
     if ano <= 2023:
         rede = case_label(C(st, "TP_ESCOLA"), TIPO_ESCOLA)
+        trajetoria = "NULL::text"
     else:
-        rede = case_label(C(st, "Q023"), TRAJETORIA_ESCOLA)
+        rede = "NULL::text"
+        trajetoria = case_label(C(st, "Q023"), TRAJETORIA_ENSINO_MEDIO)
     return f"""
 INSERT INTO enem.dim_candidato
     (chave, sexo, faixa_etaria, cor_raca, estado_civil, nacionalidade,
-     tipo_ensino, rede_escola, situacao_conclusao, ano_conclusao_em, treineiro)
+     tipo_ensino, rede_escola, trajetoria_ensino_medio, situacao_conclusao,
+     anos_desde_conclusao, treineiro)
 SELECT DISTINCT
     {chave_candidato(st, ano)},
     {case_label(C(st, 'TP_SEXO'), SEXO)},
@@ -471,10 +474,10 @@ SELECT DISTINCT
     {case_label(C(st, 'TP_NACIONALIDADE'), NACIONALIDADE)},
     {case_label(C(st, 'TP_ENSINO'), TIPO_ENSINO)},
     {rede},
+    {trajetoria},
     {case_label(C(st, 'TP_ST_CONCLUSAO'), SITUACAO_CONCLUSAO)},
-    CASE WHEN {ano_concluiu} ~ '^[0-9]+$'
-              AND {ano_concluiu}::int BETWEEN 1 AND 18
-         THEN {ano} - {ano_concluiu}::int END,
+    CASE WHEN {ano_concluiu} ~ '^[0-9]+$' AND {ano_concluiu} <> '0'
+         THEN {ano_concluiu}::smallint END,
     upper(trim(coalesce({C(st, 'IN_TREINEIRO')}, '0'))) = '1'
 FROM {st.tabela} s
 WHERE {safe_bigint(C(st, 'NU_INSCRICAO'))} IS NOT NULL
@@ -727,39 +730,65 @@ def carregar_ano(conn, ano: int, limite: int | None, manter_staging: bool) -> No
             registrar_fim(conn, log_id, 0, "erro", resumir_erro(exc))
             raise
 
-    # Dimensoes e fatos
+    # Dimensoes e fatos em transacao: em falha, nada parcial fica comitado.
     principal = stagings.get("participantes") or stagings["single"]
+    try:
+        with conn.transaction():
+            executar(conn, sql_dim_candidato(principal, ano), "dim_candidato")
+            executar(conn, sql_dim_socio(principal, ano), "dim_socioeconomico")
 
-    executar(conn, sql_dim_candidato(principal, ano), "dim_candidato")
-    executar(conn, sql_dim_socio(principal, ano), "dim_socioeconomico")
+            for st in stagings.values():
+                executar(conn, sql_dim_localidade(st), f"dim_localidade ({st.kind})")
 
+            if "resultados" in stagings:
+                executar(conn, sql_dim_escola(stagings["resultados"], ano), "dim_escola")
+            else:
+                executar(conn, sql_dim_escola(principal, ano), "dim_escola")
+
+            n_participante = executar(
+                conn, sql_fato_participante(principal, ano), "fato_participante"
+            )
+
+            if "resultados" in stagings:
+                n_resultado = executar(
+                    conn,
+                    sql_fato_resultado(stagings["resultados"], ano, ligado=False),
+                    "fato_resultado",
+                )
+            else:
+                n_resultado = executar(
+                    conn, sql_fato_resultado(principal, ano, ligado=True), "fato_resultado"
+                )
+    except Exception as exc:  # noqa: BLE001
+        for log_id in log_ids.values():
+            registrar_fim(conn, log_id, 0, "erro", resumir_erro(exc))
+        raise
+
+    descartadas = {}
     for st in stagings.values():
-        executar(conn, sql_dim_localidade(st), f"dim_localidade ({st.kind})")
-
-    if "resultados" in stagings:
-        executar(conn, sql_dim_escola(stagings["resultados"], ano), "dim_escola")
-    else:
-        executar(conn, sql_dim_escola(principal, ano), "dim_escola")
-
-    n_participante = executar(
-        conn, sql_fato_participante(principal, ano), "fato_participante"
-    )
-
-    if "resultados" in stagings:
-        n_resultado = executar(
-            conn, sql_fato_resultado(stagings["resultados"], ano, ligado=False), "fato_resultado"
-        )
-    else:
-        n_resultado = executar(
-            conn, sql_fato_resultado(principal, ano, ligado=True), "fato_resultado"
-        )
+        col = "NU_INSCRICAO" if st.kind in ("single", "participantes") else "NU_SEQUENCIAL"
+        if col in st.colmap:
+            with conn.cursor() as cur:
+                cur.execute(
+                    f"SELECT count(*) FROM {st.tabela} s "
+                    f"WHERE {safe_bigint(C(st, col))} IS NULL"
+                )
+                descartadas[st.kind] = cur.fetchone()[0]
 
     with conn.cursor() as cur:
         for kind, log_id in log_ids.items():
             carregadas = n_resultado if kind in ("single", "resultados") else n_participante
+            detalhe = None
+            d = descartadas.get(kind, 0)
+            if d:
+                detalhe = f"descartadas_sem_id={d}"
+            if carregadas == 0 and stagings[kind].linhas > 0:
+                sufixo = "reexecucao_sem_novas_linhas"
+                detalhe = f"{detalhe}; {sufixo}" if detalhe else sufixo
             cur.execute(
-                "UPDATE enem.carga_log SET linhas_carregadas = %s, status = 'ok' WHERE id = %s",
-                (carregadas, log_id),
+                "UPDATE enem.carga_log SET linhas_carregadas = %s, status = 'ok', "
+                "detalhe = COALESCE(%s, detalhe) WHERE id = %s",
+                (carregadas, detalhe, log_id),
             )
 
     with conn.cursor() as cur:
@@ -786,14 +815,9 @@ def anos_disponiveis() -> list[int]:
 
 
 INDICES_SECUNDARIOS = (
-    "fato_participante_candidato_idx",
-    "fato_participante_socio_idx",
     "fato_participante_localidade_idx",
     "fato_resultado_localidade_idx",
     "fato_resultado_escola_idx",
-    "fato_resultado_candidato_idx",
-    "fato_resultado_socio_idx",
-    "fato_resultado_redacao_idx",
 )
 
 

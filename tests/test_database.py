@@ -38,14 +38,18 @@ def test_fatos_tem_registros():
 
     with connect() as conn, conn.cursor() as cur:
         cur.execute("SELECT count(*) FROM enem.fato_participante")
-        assert cur.fetchone()[0] > 1_000_000
+        assert cur.fetchone()[0] > 0
         cur.execute("SELECT count(*) FROM enem.fato_resultado")
-        assert cur.fetchone()[0] > 1_000_000
+        assert cur.fetchone()[0] > 0
 
 
-def test_2024_nao_tem_ligacao_entre_perfil_e_resultado():
+def test_anos_sem_chave_de_ligacao_nao_tem_sk_candidato():
     from db import connect
 
     with connect() as conn, conn.cursor() as cur:
-        cur.execute("SELECT count(sk_candidato) FROM enem.fato_resultado WHERE ano = 2024")
-        assert cur.fetchone()[0] == 0
+        cur.execute(
+            "SELECT ano, count(sk_candidato) FROM enem.fato_resultado "
+            "WHERE ano >= 2024 GROUP BY ano ORDER BY ano"
+        )
+        for ano, n in cur.fetchall():
+            assert n == 0, f"ano {ano} deveria ter sk_candidato nulo"
