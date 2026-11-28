@@ -32,7 +32,7 @@ jobs:
                   continue
               text = p.read_text(encoding='utf-8', errors='replace')
               for i, line in enumerate(text.splitlines(), 1):
-                  if re.search(r'[A-Za-zÀ-ÿ]\?\?[A-Za-zÀ-ÿ]|[A-Za-zÀ-ÿ]\?[A-Za-zÀ-ÿ]', line) or '�' in line:
+                  if re.search(r'[A-Za-z\u00c0-\u00ff][?][?][A-Za-z\u00c0-\u00ff]|[A-Za-z\u00c0-\u00ff][?][A-Za-z\u00c0-\u00ff]', line) or chr(0xFFFD) in line:
                       bad.append(f'{p}:{i}: {line[:120]}')
           if bad:
               print('\n'.join(bad))
@@ -144,7 +144,7 @@ jobs:
           test "$(psql -tAc 'SELECT count(sk_candidato) FROM enem.fato_resultado WHERE ano IN (2024,2025)')" -eq 0
           test "$(psql -tAc 'SELECT count(sk_candidato) FROM enem.fato_resultado WHERE ano IN (2019,2023)')" -eq 400
           psql -tAc "SELECT DISTINCT status FROM enem.carga_log" | grep -qx ok
-          test "$(psql -tAc \"SELECT count(*) FROM enem.carga_log WHERE detalhe LIKE '%nao_mapeado%'\" )" -eq 0
+          psql -tAc "SELECT count(*) FROM enem.carga_log WHERE detalhe LIKE '%nao_mapeado%'" | grep -qx 0
 
       - name: Testes de integração (amostra)
         env:
